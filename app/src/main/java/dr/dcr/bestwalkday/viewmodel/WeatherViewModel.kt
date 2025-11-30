@@ -1,6 +1,9 @@
 package dr.dcr.bestwalkday.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dr.dcr.bestwalkday.data.GeocodingResponse
@@ -20,7 +23,8 @@ data class WeatherUiState(
     val error: String? = null,
     val location: Pair<Double, Double>? = null,
     val selectedLocationName: String? = null,
-    val useMetric: Boolean = true
+    val useMetric: Boolean = true,
+    val isDarkMode: Boolean = true
 )
 
 data class LocationSearchState(
@@ -37,7 +41,16 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         application
     )
     
-    private val _uiState = MutableStateFlow(WeatherUiState())
+    private val sharedPreferences: SharedPreferences = application.getSharedPreferences(
+        "app_preferences",
+        Context.MODE_PRIVATE
+    )
+    
+    private val _uiState = MutableStateFlow(
+        WeatherUiState(
+            isDarkMode = sharedPreferences.getBoolean("dark_mode", true)
+        )
+    )
     val uiState: StateFlow<WeatherUiState> = _uiState.asStateFlow()
     
     private val _locationSearchState = MutableStateFlow(LocationSearchState())
@@ -176,6 +189,14 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     
     fun toggleUnits() {
         _uiState.value = _uiState.value.copy(useMetric = !_uiState.value.useMetric)
+    }
+    
+    fun toggleDarkMode() {
+        val newDarkMode = !_uiState.value.isDarkMode
+        _uiState.value = _uiState.value.copy(isDarkMode = newDarkMode)
+        sharedPreferences.edit {
+            putBoolean("dark_mode", newDarkMode)
+        }
     }
 }
 

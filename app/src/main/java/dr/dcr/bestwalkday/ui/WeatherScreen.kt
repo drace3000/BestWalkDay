@@ -149,7 +149,7 @@ fun WeatherScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF121212)) // Dark background like the image
+            .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
         // Title bar with animated weather icons - Centered
@@ -186,23 +186,43 @@ fun WeatherScreen(
             )
         }
         
-        // Metric/Imperial Toggle - Left justified below title
+        // Metric/Imperial and Dark Mode Toggles
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = if (uiState.useMetric) "°C" else "°F",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(end = 8.dp)
-            )
-            Switch(
-                checked = !uiState.useMetric,
-                onCheckedChange = { viewModel.toggleUnits() }
-            )
+            // Metric/Imperial Toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (uiState.useMetric) "°C" else "°F",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Switch(
+                    checked = !uiState.useMetric,
+                    onCheckedChange = { viewModel.toggleUnits() }
+                )
+            }
+            
+            // Dark Mode Toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (uiState.isDarkMode) "🌙" else "☀️",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(end = 8.dp)
+                )
+                Switch(
+                    checked = uiState.isDarkMode,
+                    onCheckedChange = { viewModel.toggleDarkMode() }
+                )
+            }
         }
         
         // Location Autocomplete
@@ -296,9 +316,14 @@ fun WeatherDayCard(
     val textColor = getTextColorForBackground(averageColor)
     val secondaryTextColor = getSecondaryTextColorForBackground(averageColor)
     
+    // Check if theme is light by comparing background color brightness
+    val isLightTheme = MaterialTheme.colorScheme.background.red > 0.5f
+    
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isLightTheme) 2.dp else 4.dp
+        ),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Box(
