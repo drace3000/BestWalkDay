@@ -1,5 +1,6 @@
 package dr.dcr.bestwalkday.ui
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,7 +13,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,6 +39,107 @@ import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 @Composable
+fun AnimatedWeatherIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    size: androidx.compose.ui.unit.Dp,
+    animationType: String
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "weather_icon_animation")
+    
+    when (animationType) {
+        "rotate" -> {
+            val rotation by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 3000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "rotation"
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier
+                    .size(size)
+                    .rotate(rotation)
+            )
+        }
+        "pulse" -> {
+            val scale by infiniteTransition.animateFloat(
+                initialValue = 0.9f,
+                targetValue = 1.1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "pulse"
+            )
+            Box(contentAlignment = Alignment.Center) {
+                // Cloud representation using multiple icons
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    tint = tint,
+                    modifier = Modifier
+                        .size(size)
+                        .scale(scale)
+                )
+            }
+        }
+        else -> {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(size)
+            )
+        }
+    }
+}
+
+@Composable
+fun CloudWithLightningIcon(
+    tint: Color,
+    size: androidx.compose.ui.unit.Dp
+) {
+    Box(contentAlignment = Alignment.Center) {
+        // Using Warning icon as cloud/storm representation - animated
+        val infiniteTransition = rememberInfiniteTransition(label = "storm_animation")
+        val alpha by infiniteTransition.animateFloat(
+            initialValue = 0.7f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "storm_flash"
+        )
+        val scale by infiniteTransition.animateFloat(
+            initialValue = 0.95f,
+            targetValue = 1.08f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "storm_pulse"
+        )
+        
+        Icon(
+            imageVector = Icons.Default.Warning,
+            contentDescription = "Bad weather - Storm",
+            tint = tint.copy(alpha = alpha),
+            modifier = Modifier
+                .size(size)
+                .scale(scale)
+        )
+    }
+}
+
+@Composable
 fun WeatherScreen(
     modifier: Modifier = Modifier,
     viewModel: WeatherViewModel = viewModel()
@@ -42,32 +149,40 @@ fun WeatherScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(Color(0xFF121212)) // Dark background like the image
             .padding(16.dp)
     ) {
-        // Title bar with icons
+        // Title bar with animated weather icons - Centered
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = "Bad weather",
+            // Bad weather icon (Cloud with lightning) - Animated
+            CloudWithLightningIcon(
                 tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(28.dp)
+                size = 32.dp
             )
+            
+            Spacer(modifier = Modifier.width(12.dp))
+            
             Text(
-                text = "7-Day Best Walk Day",
+                text = "Yulia's Best Walk Day",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold
             )
-            Icon(
-                imageVector = Icons.Default.Star,
-                contentDescription = "Good weather",
+            
+            Spacer(modifier = Modifier.width(12.dp))
+            
+            // Good weather icon (Sun/Star) - Animated rotating
+            AnimatedWeatherIcon(
+                icon = Icons.Default.Star,
+                contentDescription = "Good weather - Sun",
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(28.dp)
+                size = 32.dp,
+                animationType = "rotate"
             )
         }
         
@@ -129,7 +244,8 @@ fun WeatherScreen(
                 WeatherContent(
                     weatherData = uiState.weatherData!!,
                     locationName = uiState.selectedLocationName,
-                    useMetric = uiState.useMetric
+                    useMetric = uiState.useMetric,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -140,29 +256,32 @@ fun WeatherScreen(
 fun WeatherContent(
     weatherData: dr.dcr.bestwalkday.data.WeatherResponse,
     locationName: String? = null,
-    useMetric: Boolean = true
+    useMetric: Boolean = true,
+    modifier: Modifier = Modifier
 ) {
-    Column {
-        // City name
-        Text(
-            text = locationName ?: "${weatherData.city.name}, ${weatherData.city.country}",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
+    // Group forecasts by day
+    val dailyForecasts = groupForecastsByDay(weatherData.forecastList)
+    
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // City name header
+        item {
+            Text(
+                text = locationName ?: "${weatherData.city.name}, ${weatherData.city.country}",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         
-        // Group forecasts by day
-        val dailyForecasts = groupForecastsByDay(weatherData.forecastList)
-        
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(dailyForecasts) { dayForecast ->
-                WeatherDayCard(
-                    dayForecast = dayForecast,
-                    useMetric = useMetric
-                )
-            }
+        // Weather day cards
+        items(dailyForecasts) { dayForecast ->
+            WeatherDayCard(
+                dayForecast = dayForecast,
+                useMetric = useMetric
+            )
         }
     }
 }
@@ -172,13 +291,21 @@ fun WeatherDayCard(
     dayForecast: DayForecast,
     useMetric: Boolean = true
 ) {
-    val backgroundColor = getWalkScoreColor(dayForecast.walkScore)
+    val gradientBrush = getWalkScoreGradient(dayForecast.walkScore)
+    val averageColor = getWalkScoreAverageColor(dayForecast.walkScore)
+    val textColor = getTextColorForBackground(averageColor)
+    val secondaryTextColor = getSecondaryTextColorForBackground(averageColor)
     
     Card(
         modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor)
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradientBrush)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -189,6 +316,7 @@ fun WeatherDayCard(
                 text = dayForecast.date,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = textColor,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
             
@@ -203,7 +331,8 @@ fun WeatherDayCard(
                     Text(
                         text = "${formatTemperature(dayForecast.maxTemp, useMetric)} / ${formatTemperature(dayForecast.minTemp, useMetric)}",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = textColor
                     )
                     
                     // Weather description
@@ -212,6 +341,7 @@ fun WeatherDayCard(
                             if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() 
                         },
                         style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryTextColor,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -222,19 +352,22 @@ fun WeatherDayCard(
                     // Humidity
                     Text(
                         text = "Humidity: ${dayForecast.humidity}%",
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor
                     )
                     
                     // Wind speed
                     Text(
                         text = "Wind: ${formatWindSpeed(dayForecast.windSpeed, useMetric)}",
                         style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                     
                     Text(
                         text = "Rain chance: ${dayForecast.rainChance}%",
                         style = MaterialTheme.typography.bodySmall,
+                        color = secondaryTextColor,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -245,7 +378,8 @@ fun WeatherDayCard(
             Text(
                 text = "Walking score",
                 style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = textColor
             )
             
             Row(
@@ -257,14 +391,17 @@ fun WeatherDayCard(
                 Text(
                     text = "${dayForecast.walkScore}%",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = textColor
                 )
                 
                 LinearProgressIndicator(
                     progress = { dayForecast.walkScore / 100f },
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .weight(1f)
+                        .weight(1f),
+                    color = textColor.copy(alpha = 0.9f),
+                    trackColor = textColor.copy(alpha = 0.2f)
                 )
             }
             
@@ -273,11 +410,12 @@ fun WeatherDayCard(
                 Text(
                     text = dayForecast.weatherMessage,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = secondaryTextColor,
                     modifier = Modifier.padding(top = 8.dp),
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
             }
+        }
         }
     }
 }
@@ -381,13 +519,78 @@ private fun calculateWindScore(windSpeed: Double): Double {
     }
 }
 
-private fun getWalkScoreColor(score: Int): Color {
+private fun getWalkScoreGradient(score: Int): Brush {
     return when {
-        score >= 80 -> Color(0xFF4CAF50) // Excellent - Green
-        score >= 60 -> Color(0xFF8BC34A) // Good - Light Green
-        score >= 40 -> Color(0xFFFFEB3B) // Fair - Yellow
-        score >= 20 -> Color(0xFFFF9800) // Poor - Orange
-        else -> Color(0xFFF44336) // Very Poor - Red
+        score >= 80 -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF4CAF50), // Vibrant Green
+                Color(0xFF66BB6A), // Lighter Green
+                Color(0xFF81C784)  // Even Lighter Green
+            )
+        )
+        score >= 60 -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF66BB6A), // Light Green
+                Color(0xFF81C784), // Lighter Green
+                Color(0xFFA5D6A7)  // Very Light Green
+            )
+        )
+        score >= 40 -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFFFC107), // Vibrant Yellow
+                Color(0xFFFFD54F), // Lighter Yellow
+                Color(0xFFFFE082)  // Very Light Yellow
+            )
+        )
+        score >= 20 -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFFF9800), // Vibrant Orange
+                Color(0xFFFFB74D), // Lighter Orange
+                Color(0xFFFFCC80)  // Very Light Orange
+            )
+        )
+        else -> Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFEF5350), // Vibrant Red
+                Color(0xFFE57373), // Lighter Red
+                Color(0xFFEF9A9A)  // Very Light Red
+            )
+        )
+    }
+}
+
+// Helper function to get average color for contrast calculation
+private fun getWalkScoreAverageColor(score: Int): Color {
+    return when {
+        score >= 80 -> Color(0xFF66BB6A) // Average of green gradient
+        score >= 60 -> Color(0xFF81C784) // Average of light green gradient
+        score >= 40 -> Color(0xFFFFD54F) // Average of yellow gradient
+        score >= 20 -> Color(0xFFFFB74D) // Average of orange gradient
+        else -> Color(0xFFE57373) // Average of red gradient
+    }
+}
+
+// Calculate luminance to determine if background is light or dark
+private fun Color.isLight(): Boolean {
+    val luminance = 0.299 * red + 0.587 * green + 0.114 * blue
+    return luminance > 0.5
+}
+
+// Get appropriate text color based on background
+private fun getTextColorForBackground(backgroundColor: Color): Color {
+    return if (backgroundColor.isLight()) {
+        Color(0xFF212121) // Dark text for light backgrounds
+    } else {
+        Color(0xFFFFFFFF) // White text for dark backgrounds
+    }
+}
+
+// Get secondary text color (for less important text)
+private fun getSecondaryTextColorForBackground(backgroundColor: Color): Color {
+    return if (backgroundColor.isLight()) {
+        Color(0xFF616161) // Darker gray for light backgrounds
+    } else {
+        Color(0xFFE0E0E0) // Light gray for dark backgrounds
     }
 }
 
